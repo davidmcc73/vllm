@@ -172,6 +172,7 @@ class RequestState:
         self.is_prefilling = True
         self.queue = queue
         self.num_cached_tokens = 0
+        self.spec_decode_stats: dict[str, Any] | None = None
 
         self.stats = RequestStateStats(arrival_time=arrival_time) if log_stats else None
 
@@ -370,6 +371,7 @@ class RequestState:
             finished=finished,
             kv_transfer_params=kv_transfer_params,
             num_cached_tokens=self.num_cached_tokens,
+            spec_decode_stats=self.spec_decode_stats,
             metrics=self.stats,
         )
 
@@ -624,6 +626,8 @@ class OutputProcessor:
                 req_state.routed_experts_chunks.append(
                     engine_core_output.routed_experts
                 )
+            if engine_core_output.spec_decode_stats is not None:
+                req_state.spec_decode_stats = engine_core_output.spec_decode_stats
 
             if req_state.is_prefilling:
                 if engine_core_output.prefill_stats is not None:

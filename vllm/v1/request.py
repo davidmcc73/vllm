@@ -146,6 +146,10 @@ class Request:
         self.next_decode_eligible_step = 0
 
         self.spec_token_ids: list[int] = []
+        self.num_spec_decode_drafts = 0
+        self.num_spec_decode_draft_tokens = 0
+        self.num_spec_decode_accepted_tokens = 0
+        self.num_spec_decode_accepted_tokens_per_pos: list[int] = []
         self.num_computed_tokens = 0
         self.cache_salt: str | None = cache_salt
 
@@ -229,6 +233,38 @@ class Request:
             self._all_token_ids.extend(token_ids)
 
         self.update_block_hashes()
+
+    def observe_spec_decode(
+        self,
+        *,
+        num_draft_tokens: int,
+        num_accepted_tokens: int,
+        num_spec_tokens: int,
+    ) -> None:
+        self.num_spec_decode_drafts += 1
+        self.num_spec_decode_draft_tokens += num_draft_tokens
+        self.num_spec_decode_accepted_tokens += num_accepted_tokens
+
+        per_pos = self.num_spec_decode_accepted_tokens_per_pos
+        if len(per_pos) < num_spec_tokens:
+            per_pos.extend([0] * (num_spec_tokens - len(per_pos)))
+        for i in range(num_accepted_tokens):
+            per_pos[i] += 1
+
+    def get_spec_decode_stats(self) -> dict[str, Any] | None:
+        if self.num_spec_decode_drafts <= 0:
+            return None
+        return {
+            "num_drafts": self.num_spec_decode_drafts,
+            "num_draft_tokens": self.num_spec_decode_draft_tokens,
+            "num_accepted_tokens": self.num_spec_decode_accepted_tokens,
+            "num_accepted_tokens_per_pos": {
+                str(i): v
+                for i, v in enumerate(
+                    self.num_spec_decode_accepted_tokens_per_pos
+                )
+            },
+        }
 
     def update_block_hashes(self) -> None:
         """Compute block hashes for any new full blocks and append them."""

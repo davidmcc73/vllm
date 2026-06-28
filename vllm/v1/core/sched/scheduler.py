@@ -1417,6 +1417,11 @@ class Scheduler(SchedulerInterface):
             if scheduled_spec_token_ids and generated_token_ids:
                 num_draft_tokens = len(scheduled_spec_token_ids)
                 num_accepted = len(generated_token_ids) - 1
+                observed_num_draft_tokens = num_draft_tokens
+                if scheduler_output.num_invalid_spec_tokens:
+                    observed_num_draft_tokens -= (
+                        scheduler_output.num_invalid_spec_tokens.get(req_id, 0)
+                    )
                 num_rejected = num_draft_tokens - num_accepted
                 # num_computed_tokens represents the number of tokens
                 # processed in the current step, considering scheduled
@@ -1429,6 +1434,11 @@ class Scheduler(SchedulerInterface):
                 # the scheduled spec tokens count and so is similarly adjusted.
                 if request.num_output_placeholders > 0:
                     request.num_output_placeholders -= num_rejected
+                request.observe_spec_decode(
+                    num_draft_tokens=observed_num_draft_tokens,
+                    num_accepted_tokens=num_accepted,
+                    num_spec_tokens=self.num_spec_tokens,
+                )
                 spec_decoding_stats = self.make_spec_decoding_stats(
                     spec_decoding_stats,
                     num_draft_tokens=num_draft_tokens,
@@ -1561,6 +1571,7 @@ class Scheduler(SchedulerInterface):
                         stop_reason=request.stop_reason,
                         events=request.take_events(),
                         prefill_stats=request.take_prefill_stats(),
+                        spec_decode_stats=request.get_spec_decode_stats(),
                         kv_transfer_params=kv_transfer_params,
                         trace_headers=request.trace_headers,
                         routed_experts=routed_experts,

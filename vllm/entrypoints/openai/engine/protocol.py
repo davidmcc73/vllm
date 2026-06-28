@@ -103,11 +103,19 @@ class PromptTokenUsageInfo(OpenAIBaseModel):
     cached_tokens: int | None = None
 
 
+class SpecDecodeUsageInfo(OpenAIBaseModel):
+    num_drafts: int = 0
+    num_draft_tokens: int = 0
+    num_accepted_tokens: int = 0
+    num_accepted_tokens_per_pos: dict[str, int] | None = None
+
+
 class UsageInfo(OpenAIBaseModel):
     prompt_tokens: int = 0
     total_tokens: int = 0
     completion_tokens: int | None = 0
     prompt_tokens_details: PromptTokenUsageInfo | None = None
+    spec_decode: SpecDecodeUsageInfo | None = None
 
 
 class RequestResponseMetadata(BaseModel):

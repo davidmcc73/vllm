@@ -43,6 +43,7 @@ from vllm.entrypoints.openai.engine.protocol import (
     FunctionCall,
     PromptTokenUsageInfo,
     RequestResponseMetadata,
+    SpecDecodeUsageInfo,
     ToolCall,
     UsageInfo,
 )
@@ -78,6 +79,21 @@ if TYPE_CHECKING:
     from vllm.entrypoints.serve.render.serving import OpenAIServingRender
 
 logger = init_logger(__name__)
+
+
+def _make_spec_decode_usage(
+    spec_decode_stats: dict[str, Any] | None,
+) -> SpecDecodeUsageInfo | None:
+    if not spec_decode_stats:
+        return None
+    return SpecDecodeUsageInfo(
+        num_drafts=int(spec_decode_stats.get("num_drafts") or 0),
+        num_draft_tokens=int(spec_decode_stats.get("num_draft_tokens") or 0),
+        num_accepted_tokens=int(spec_decode_stats.get("num_accepted_tokens") or 0),
+        num_accepted_tokens_per_pos=spec_decode_stats.get(
+            "num_accepted_tokens_per_pos"
+        ),
+    )
 
 
 class OpenAIServingChat(OpenAIServing):
@@ -418,6 +434,7 @@ class OpenAIServingChat(OpenAIServing):
         finish_reason_sent = [False] * num_choices
         num_prompt_tokens = 0
         num_cached_tokens = None
+        spec_decode_stats: dict[str, Any] | None = None
         if self.use_harmony:
             harmony_parsers = [
                 get_streamable_parser_for_assistant() for _ in range(num_choices)
@@ -496,6 +513,8 @@ class OpenAIServingChat(OpenAIServing):
 
         try:
             async for res in result_generator:
+                if res.spec_decode_stats is not None:
+                    spec_decode_stats = res.spec_decode_stats
                 if res.prompt_token_ids is not None:
                     num_prompt_tokens = len(res.prompt_token_ids)
                     if res.encoder_prompt_token_ids is not None:
@@ -885,6 +904,7 @@ class OpenAIServingChat(OpenAIServing):
                     final_usage.prompt_tokens_details = PromptTokenUsageInfo(
                         cached_tokens=num_cached_tokens
                     )
+                final_usage.spec_decode = _make_spec_decode_usage(spec_decode_stats)
 
                 final_usage_chunk = ChatCompletionStreamResponse(
                     id=request_id,
@@ -906,6 +926,9 @@ class OpenAIServingChat(OpenAIServing):
                 prompt_tokens=num_prompt_tokens,
                 completion_tokens=num_completion_tokens,
                 total_tokens=num_prompt_tokens + num_completion_tokens,
+            )
+            request_metadata.final_usage_info.spec_decode = _make_spec_decode_usage(
+                spec_decode_stats
             )
 
             # Log complete streaming response if output logging is enabled
@@ -1309,6 +1332,7 @@ class OpenAIServingChat(OpenAIServing):
             usage.prompt_tokens_details = PromptTokenUsageInfo(
                 cached_tokens=final_res.num_cached_tokens
             )
+        usage.spec_decode = _make_spec_decode_usage(final_res.spec_decode_stats)
 
         request_metadata.final_usage_info = usage
 
