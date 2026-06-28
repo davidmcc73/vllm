@@ -1,0 +1,12 @@
+FROM vllm/vllm-openai:v0.23.0
+
+COPY scripts/exo/install_spec_usage_overlay.py /tmp/install_spec_usage_overlay.py
+COPY vllm/entrypoints/openai/chat_completion/serving.py /tmp/vllm-overlay/vllm/entrypoints/openai/chat_completion/serving.py
+COPY vllm/entrypoints/openai/engine/protocol.py /tmp/vllm-overlay/vllm/entrypoints/openai/engine/protocol.py
+COPY vllm/outputs.py /tmp/vllm-overlay/vllm/outputs.py
+COPY vllm/v1/core/sched/scheduler.py /tmp/vllm-overlay/vllm/v1/core/sched/scheduler.py
+COPY vllm/v1/engine/__init__.py /tmp/vllm-overlay/vllm/v1/engine/__init__.py
+COPY vllm/v1/engine/output_processor.py /tmp/vllm-overlay/vllm/v1/engine/output_processor.py
+COPY vllm/v1/request.py /tmp/vllm-overlay/vllm/v1/request.py
+
+RUN python3 /tmp/install_spec_usage_overlay.py /tmp/vllm-overlay
